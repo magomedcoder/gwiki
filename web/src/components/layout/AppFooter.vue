@@ -6,7 +6,7 @@ const year = new Date().getFullYear()
 
 <template>
   <footer class="mt-auto border-t border-wiki-line-soft bg-wiki-bg print:hidden">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-wiki-muted">
+    <div class="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs text-wiki-muted">
       <span>
         {{ $t('footer.copyright', { year }) }}
         <span aria-hidden="true"> · </span>

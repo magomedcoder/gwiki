@@ -8,6 +8,8 @@ function base(branch: string) {
 export const filesApi = {
   browse: (branch: string, path: string) => api<FilesView>(`${base(branch)}${q({ path })}`),
 
+  listFolders: async (branch: string) => (await api<{ folders: string[] }>(`/api/branches/${encodeURIComponent(branch)}/folders`)).folders ?? [],
+
   createFile: (branch: string, folder: string, name: string, content: string, dir: boolean) => api<{ path: string }>(base(branch), { method: 'POST', ...jsonBody({ folder, name, content, dir }) }),
 
   upload: (branch: string, folder: string, file: File, name: string, overwrite: boolean) => {

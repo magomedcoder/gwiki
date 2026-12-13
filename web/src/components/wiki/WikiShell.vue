@@ -16,7 +16,7 @@ const open = ref(false)
 </script>
 
 <template>
-  <div class="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+  <div class="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
     <div class="md:hidden print:hidden">
       <button type="button" class="wiki-btn wiki-btn-sm" :aria-expanded="open" @click="open = !open">
         <Icon name="menu" :size="14" />{{ $t('nav.menu') }}

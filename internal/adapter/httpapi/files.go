@@ -14,7 +14,7 @@ import (
 const fileFormMemory = domain.MaxFileBytes + 64<<10
 
 func (h *Handler) browseFiles(c *httpx.Context) error {
-	branch, ok, err := h.openBranch(c)
+	branch, ok, err := h.openReadable(c)
 	if !ok {
 		return err
 	}
@@ -35,6 +35,20 @@ func (h *Handler) browseFiles(c *httpx.Context) error {
 	}
 
 	return httpx.OK(c, out)
+}
+
+func (h *Handler) listFolders(c *httpx.Context) error {
+	branch, ok, err := h.openReadable(c)
+	if !ok {
+		return err
+	}
+
+	folders, err := h.wiki.ListFolders(c.Ctx(), branch.Name)
+	if err != nil {
+		return h.failAs(c, err, "branch_not_found")
+	}
+
+	return httpx.OK(c, map[string]any{"folders": folders})
 }
 
 type createFileRequest struct {
@@ -150,7 +164,7 @@ func (h *Handler) deleteFile(c *httpx.Context) error {
 }
 
 func (h *Handler) rawFile(c *httpx.Context) error {
-	branch, ok, err := h.openBranch(c)
+	branch, ok, err := h.openReadable(c)
 	if !ok {
 		return err
 	}

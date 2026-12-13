@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/magomedcoder/gwiki/internal/domain"
@@ -52,5 +53,28 @@ func TestFilesBrowseUploadMoveDelete(t *testing.T) {
 
 	if _, err := svc.UploadFile(ctx, "main", "", "big.bin", make([]byte, domain.MaxFileBytes+1), false, actor); err != domain.ErrFileTooLarge {
 		t.Fatalf("size err %v", err)
+	}
+}
+
+func TestListFoldersIncludesEmpty(t *testing.T) {
+	ctx := context.Background()
+	svc, _, _, _ := newWiki(t)
+	actor := Actor{Email: "a@example.com", Name: "Editor"}
+
+	if err := svc.CreateFile(ctx, "main", "empty", nil, true, actor); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.CreateFile(ctx, "main", "notes.md", []byte("hi"), false, actor); err != nil {
+		t.Fatal(err)
+	}
+
+	folders, err := svc.ListFolders(ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	found := slices.Contains(folders, "empty")
+	if !found {
+		t.Fatalf("folders = %v, нет пустой папки empty", folders)
 	}
 }

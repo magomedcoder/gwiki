@@ -44,7 +44,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 
 <template>
   <header class="border-b border-wiki-line bg-wiki-bg print:hidden">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
+    <div class="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
       <RouterLink :to="pagePath(branch, '')" class="font-serif text-xl text-wiki-ink no-underline">
         {{ site.name.value }}
       </RouterLink>

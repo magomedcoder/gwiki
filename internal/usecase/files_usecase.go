@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -125,6 +126,42 @@ func (p *PageUseCase) BrowseFiles(ctx context.Context, rawBranch, rawPath string
 	}
 
 	return view, nil
+}
+
+func (p *PageUseCase) ListFolders(ctx context.Context, rawBranch string) ([]string, error) {
+	branch, err := p.OpenBranch(ctx, rawBranch)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := p.content.ListPrefix(ctx, branch.Name, "")
+	if err != nil {
+		return nil, err
+	}
+
+	set := map[string]struct{}{}
+	for _, file := range files {
+		dir := path.Dir(file.Path)
+		for dir != "." && dir != "" {
+			base := path.Base(dir)
+			if domain.IsHiddenRepoName(base) {
+				dir = path.Dir(dir)
+				continue
+			}
+
+			set[dir] = struct{}{}
+			dir = path.Dir(dir)
+		}
+	}
+
+	out := make([]string, 0, len(set))
+	for dir := range set {
+		out = append(out, dir)
+	}
+
+	slices.Sort(out)
+
+	return out, nil
 }
 
 func (p *PageUseCase) CreateFile(ctx context.Context, rawBranch, rawPath string, content []byte, asDir bool, actor Actor) error {

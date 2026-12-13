@@ -37,7 +37,7 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    const res = await pagesApi.get(branch.value, requested.value)
+    const res = await pagesApi.get(branch.value, requested.value || site.home.value)
     if (my !== seq) {
       return
     }
@@ -78,7 +78,7 @@ const catalog = computed(() => requested.value === '' && error.value?.kind === '
 </script>
 
 <template>
-  <WikiShell :branch="branch" :slug="slug" :headings="rendered?.headings" :tab="isAuthenticated && page ? 'read' : undefined">
+  <WikiShell :branch="branch" :slug="slug" :headings="rendered?.headings" :tab="page ? 'read' : undefined">
     <template v-if="catalog">
       <h1 class="wiki-title">{{ $t('page.public_catalog') }}</h1>
       <p class="mb-3 text-wiki-muted">{{ $t('page.public_catalog_desc') }}</p>
@@ -94,7 +94,7 @@ const catalog = computed(() => requested.value === '' && error.value?.kind === '
         <p v-if="page.missing" class="text-wiki-muted">
           {{ $t('page.missing_start') }} <code class="rounded bg-wiki-bg px-1 font-mono text-sm">{{ page.slug }}</code>{{ $t('page.missing_end') }}
         </p>
-        <RouterLink v-if="page.missing" :to="editPath(branch, page.slug)" class="wiki-btn mt-3">
+        <RouterLink v-if="page.missing && isAuthenticated" :to="editPath(branch, page.slug)" class="wiki-btn mt-3">
           {{ $t('page.create') }}
         </RouterLink>
         <template v-else>

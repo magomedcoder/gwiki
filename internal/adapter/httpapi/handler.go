@@ -46,6 +46,8 @@ type Wiki interface {
 
 	BrowseFiles(ctx context.Context, branch, path string, canEdit bool) (usecase.FilesBrowse, error)
 
+	ListFolders(ctx context.Context, branch string) ([]string, error)
+
 	CreateFile(ctx context.Context, branch, path string, content []byte, asDir bool, actor usecase.Actor) error
 
 	UploadFile(ctx context.Context, branch, folder, name string, data []byte, overwrite bool, actor usecase.Actor) (domain.DirEntry, error)
@@ -259,11 +261,12 @@ func (h *Handler) registerAPI(r *httpx.Router) {
 	anon.GET("/branches/{branch}/history", h.history)
 	user.GET("/branches/{branch}/edit", h.editForm)
 
+	anon.GET("/branches/{branch}/folders", h.listFolders)
 	user.GET("/branches/{branch}/files", h.browseFiles)
+	user.GET("/branches/{branch}/files/raw", h.rawFile)
 	user.POST("/branches/{branch}/files", h.mutateFiles)
 	user.POST("/branches/{branch}/files/move", h.moveFile)
 	user.DELETE("/branches/{branch}/files", h.deleteFile)
-	user.GET("/branches/{branch}/files/raw", h.rawFile)
 
 	user.GET("/media", h.listMedia)
 	user.POST("/media", h.uploadMedia)

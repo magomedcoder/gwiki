@@ -55,11 +55,19 @@ func TestBranchesIsolatePages(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := svc.CreateBranch(ctx, "secret", false); err != nil {
+		t.Fatal(err)
+	}
+
 	if _, err := svc.SavePage(ctx, "docs", "home", "публично", ""); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := svc.SavePage(ctx, domain.DefaultBranch, "home", "скрыто", ""); err != nil {
+	if _, err := svc.SavePage(ctx, domain.DefaultBranch, "home", "открыто", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.SavePage(ctx, "secret", "hidden", "скрыто", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -74,7 +82,7 @@ func TestBranchesIsolatePages(t *testing.T) {
 	}
 
 	visible, err := svc.VisibleBranches(ctx, false)
-	if err != nil || len(visible) != 1 || visible[0].Name != "docs" {
+	if err != nil || len(visible) != 3 {
 		t.Fatalf("видимые = %+v, ошибка = %v", visible, err)
 	}
 
@@ -83,12 +91,12 @@ func TestBranchesIsolatePages(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		if entry.Path == "/home" {
+		if strings.Contains(entry.Path, "secret") || entry.Path == "/hidden" {
 			t.Fatalf("приватная страница в карте сайта: %+v", entries)
 		}
 	}
 
-	if len(entries) != 3 || entries[0].Path != "/" || entries[2].Path != "/b/docs/home" {
+	if len(entries) != 4 || entries[0].Path != "/" || entries[3].Path != "/b/docs/home" {
 		t.Fatalf("карта сайта = %+v", entries)
 	}
 }

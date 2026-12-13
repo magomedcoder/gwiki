@@ -45,12 +45,6 @@ func (h *Handler) serveMedia(w http.ResponseWriter, r *http.Request) {
 	}
 
 	actor := actorFrom(r)
-	if !branch.Public && actor.Email == "" {
-		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-		http.Error(w, h.t(r, "unauthorized"), http.StatusUnauthorized)
-		return
-	}
-
 	draft := ""
 	if actor.Email != "" {
 		draft = h.sessionToken(r)

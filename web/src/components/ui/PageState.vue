@@ -33,7 +33,7 @@ function message(error: PageError | string | null | undefined) {
 watch(
   () => kind(props.error),
   (k) => {
-    if (k === 'unauthorized') {
+    if (k === 'unauthorized' && route.meta.requiresAuth) {
       setUser(null)
       void router.replace({ name: 'login', query: { redirect: route.fullPath } })
     }

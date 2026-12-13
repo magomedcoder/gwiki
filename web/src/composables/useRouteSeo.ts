@@ -26,7 +26,7 @@ export function useRouteSeo() {
       }
     }
 
-    if (name === 'wiki-page' || name === 'wiki-branch') {
+    if (name === 'wiki-home' || name === 'wiki-page' || name === 'wiki-branch') {
       return { title: siteName, canonicalPath: route.path }
     }
 

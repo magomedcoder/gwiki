@@ -9,7 +9,8 @@ import { useBranches } from '@/composables/useBranches'
 import { usePageMeta } from '@/composables/usePageMeta'
 import { invalidatePages } from '@/composables/usePages'
 import { useSite } from '@/composables/useSite'
-import { DEFAULT_BRANCH, pagePath } from '@/lib/wikiPath'
+import { filesApi } from '@/api/files'
+import { DEFAULT_BRANCH, joinPath, pagePath } from '@/lib/wikiPath'
 import WikiShell from '@/components/wiki/WikiShell.vue'
 import MarkdownEditor from '@/components/wiki/MarkdownEditor.vue'
 import PageState from '@/components/ui/PageState.vue'
@@ -24,8 +25,13 @@ const queryBranch = computed(() => (typeof route.query.branch === 'string' && ro
 const querySlug = computed(() => (typeof route.query.slug === 'string' ? route.query.slug : ''))
 
 const branch = ref(queryBranch.value)
+const NEW_FOLDER = '__new__'
 const slug = ref(querySlug.value)
 const isNew = ref(!querySlug.value)
+const folders = ref<string[]>([])
+const folderChoice = ref('')
+const newFolder = ref('')
+const pageName = ref('')
 const content = ref('')
 const initial = ref('')
 const loading = ref(true)
@@ -43,8 +49,13 @@ async function load() {
     const form: EditForm = await pagesApi.edit(branch.value, querySlug.value)
     slug.value = form.slug || querySlug.value
     isNew.value = form.is_new || !querySlug.value
+    const parts = splitSlug(slug.value)
+    folderChoice.value = parts.folder
+    newFolder.value = ''
+    pageName.value = parts.name
     content.value = form.content
     initial.value = form.content
+    await loadFolders()
   } catch (err) {
     error.value = pageError(err, 'errors.load_failed')
   } finally {
@@ -53,12 +64,38 @@ async function load() {
 }
 
 const dirty = computed(() => content.value !== initial.value)
-const readPath = computed(() => pagePath(branch.value, slug.value, site.home.value))
+const folderPath = computed(() => {
+  if (folderChoice.value === NEW_FOLDER) {
+    return newFolder.value.trim().replace(/^\/+|\/+$/g, '')
+  }
+
+  return folderChoice.value
+})
+const composedSlug = computed(() => (isNew.value ? joinPath(folderPath.value, pageName.value.trim()) : slug.value))
+const readPath = computed(() => pagePath(branch.value, composedSlug.value, site.home.value))
+
+function splitSlug(raw: string) {
+  const clean = raw.replace(/^\/+|\/+$/g, '')
+  const i = clean.lastIndexOf('/')
+  if (i < 0) {
+    return { folder: '', name: clean }
+  }
+
+  return { folder: clean.slice(0, i), name: clean.slice(i + 1) }
+}
+
+async function loadFolders() {
+  try {
+    folders.value = await filesApi.listFolders(branch.value)
+  } catch {
+    folders.value = []
+  }
+}
 
 async function save() {
   saveError.value = ''
-  const target = slug.value.trim().replace(/^\/+|\/+$/g, '')
-  if (!target) {
+  const target = composedSlug.value.trim().replace(/^\/+|\/+$/g, '')
+  if (!target || (isNew.value && !pageName.value.trim())) {
     saveError.value = t('edit.address_required')
     return
   }
@@ -84,8 +121,11 @@ function onBeforeUnload(ev: BeforeUnloadEvent) {
 
 watch(() => [queryBranch.value, querySlug.value], load)
 watch(branch, (b) => {
-  if (isNew.value && b !== queryBranch.value) {
-    void router.replace({ path: '/edit', query: b === DEFAULT_BRANCH ? {} : { branch: b } })
+  if (isNew.value) {
+    void loadFolders()
+    if (b !== queryBranch.value) {
+      void router.replace({ path: '/edit', query: b === DEFAULT_BRANCH ? {} : { branch: b } })
+    }
   }
 })
 
@@ -115,17 +155,30 @@ onBeforeRouteLeave(() => {
       <h1 class="wiki-title">{{ isNew ? $t('page.new_title') : $t('page.edit_title', { name: slug }) }}</h1>
       <p v-if="saveError" class="wiki-alert" role="alert">{{ saveError }}</p>
 
-      <div class="grid items-start gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1fr)_12rem]">
+      <div class="grid items-start gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem]">
+        <label v-if="isNew" class="wiki-label">
+          {{ $t('edit.folder') }}
+          <select v-model="folderChoice" class="wiki-input">
+            <option value="">{{ $t('edit.root') }}</option>
+            <option v-for="f in folders" :key="f" :value="f">{{ f }}</option>
+            <option :value="NEW_FOLDER">{{ $t('edit.new_folder_option') }}</option>
+          </select>
+        </label>
+        <label v-if="isNew && folderChoice === NEW_FOLDER" class="wiki-label">
+          {{ $t('edit.new_folder') }}
+          <input v-model="newFolder" class="wiki-input" spellcheck="false" :placeholder="$t('edit.address_hint')" />
+        </label>
         <label class="wiki-label">
-          {{ $t('edit.address') }}
+          {{ isNew ? $t('edit.page_name') : $t('edit.address') }}
           <input
-            v-model="slug"
+            v-if="isNew"
+            v-model="pageName"
             class="wiki-input"
-            :readonly="!isNew"
             spellcheck="false"
             :placeholder="$t('edit.address_hint')"
             required
           />
+          <input v-else v-model="slug" class="wiki-input" readonly spellcheck="false" />
         </label>
         <label class="wiki-label">
           {{ $t('edit.branch') }}
@@ -137,6 +190,7 @@ onBeforeRouteLeave(() => {
           <input v-else class="wiki-input" :value="branch" readonly />
         </label>
       </div>
+      <p v-if="isNew && composedSlug" class="mt-1 font-mono text-sm text-wiki-muted">{{ composedSlug }}.md</p>
 
       <div class="mt-4">
         <MarkdownEditor v-model="content" :branch="branch" />

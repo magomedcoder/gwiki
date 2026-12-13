@@ -19,7 +19,8 @@ export function useAuth() {
 
   async function fetchMe() {
     try {
-      state.user = await authApi.me()
+      const user = await authApi.me()
+      state.user = user?.email ? user : null
     } catch {
       state.user = null
     } finally {

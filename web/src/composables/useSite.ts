@@ -5,7 +5,7 @@ import { i18n } from '@/i18n'
 
 const name = ref('')
 const publicURL = ref('')
-const home = ref('index')
+const home = ref('README')
 const defaultBranch = ref('main')
 const gitEnabled = ref(false)
 const maxUpload = ref(2 * 1024 * 1024)
@@ -28,7 +28,7 @@ export function useSite() {
         const res = await siteApi.get()
         name.value = (res.name || '').trim() || i18n.global.t('brand.name')
         publicURL.value = (res.public_url || '').trim()
-        home.value = res.home || 'index'
+        home.value = res.home || 'README'
         defaultBranch.value = res.default_branch || 'main'
         gitEnabled.value = !!res.git_enabled
         maxUpload.value = res.max_upload_bytes || maxUpload.value

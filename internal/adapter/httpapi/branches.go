@@ -90,14 +90,5 @@ func normalizeBranchErr(err error) error {
 }
 
 func (h *Handler) openReadable(c *httpx.Context) (domain.Branch, bool, error) {
-	branch, ok, err := h.openBranch(c)
-	if !ok {
-		return branch, false, err
-	}
-
-	if !branch.Public && actorFrom(c.R).Email == "" {
-		return branch, false, h.errorCode(c, http.StatusUnauthorized, "unauthorized")
-	}
-
-	return branch, true, nil
+	return h.openBranch(c)
 }

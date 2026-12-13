@@ -109,8 +109,12 @@ func (p *PageUseCase) SetStagingRoot(root string) {
 }
 
 func (p *PageUseCase) EnsureDefault(ctx context.Context) error {
-	_, err := p.CreateBranch(ctx, domain.DefaultBranch, false)
-	if err != nil && !errors.Is(err, domain.ErrBranchTaken) {
+	_, err := p.CreateBranch(ctx, domain.DefaultBranch, true)
+	if errors.Is(err, domain.ErrBranchTaken) {
+		if err := p.SetBranchPublic(ctx, domain.DefaultBranch, true); err != nil {
+			return err
+		}
+	} else if err != nil {
 		return err
 	}
 
@@ -144,10 +148,10 @@ func (p *PageUseCase) EnsureHome(ctx context.Context, home, lang string) error {
 
 func starterHomeMarkdown(lang string) string {
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lang)), "en") {
-		return "# Welcome\n\nThis is the first page of the wiki. Edit it to get started.\n"
+		return "# Welcome\n\nThis is the first page of the wiki.\n"
 	}
 
-	return "# Добро пожаловать\n\nЭто первая страница вики. Отредактируйте её, чтобы начать.\n"
+	return "# Добро пожаловать\n\nЭто первая страница вики. \n"
 }
 
 func (p *PageUseCase) CreateBranch(ctx context.Context, raw string, public bool) (domain.Branch, error) {
@@ -221,20 +225,8 @@ func (p *PageUseCase) ListBranches(ctx context.Context) ([]domain.Branch, error)
 	return p.branches.ListBranches(ctx)
 }
 
-func (p *PageUseCase) VisibleBranches(ctx context.Context, authenticated bool) ([]domain.Branch, error) {
-	all, err := p.branches.ListBranches(ctx)
-	if err != nil || authenticated {
-		return all, err
-	}
-
-	out := make([]domain.Branch, 0, len(all))
-	for _, branch := range all {
-		if branch.Public {
-			out = append(out, branch)
-		}
-	}
-
-	return out, nil
+func (p *PageUseCase) VisibleBranches(ctx context.Context, _ bool) ([]domain.Branch, error) {
+	return p.branches.ListBranches(ctx)
 }
 
 func PageLinks(branch, home string, pages []domain.Page, current string) []PageLink {

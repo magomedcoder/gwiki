@@ -87,7 +87,7 @@ func main() {
 	if err := wiki.EnsureDefault(context.Background()); err != nil {
 		log.Fatalf("ветки: %v", err)
 	}
-	
+
 	if err := wiki.EnsureHome(context.Background(), home, defaultLang); err != nil {
 		log.Fatalf("главная страница: %v", err)
 	}

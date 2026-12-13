@@ -23,7 +23,7 @@ type loginResponse struct {
 func (h *Handler) me(c *httpx.Context) error {
 	actor := actorFrom(c.R)
 	if actor.Email == "" {
-		return h.errorCode(c, http.StatusUnauthorized, "unauthorized")
+		return c.NoContent()
 	}
 
 	return httpx.OK(c, toUser(actor))

@@ -13,7 +13,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
       {{ $t('nav.skip') }}
     </a>
     <AppHeader />
-    <main id="main" class="mx-auto w-full max-w-6xl flex-1 px-4 py-5">
+    <main id="main" class="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-5">
       <RouterView />
     </main>
     <AppFooter />

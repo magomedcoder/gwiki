@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="12" fill="#202122"/>
-  <path d="M10 18h8l6 22 8-22h4l8 22 6-22h8l-10 30h-6l-8-20-8 20h-6z" fill="#f8f9fa"/>
+  <text
+    x="32"
+    y="34"
+    text-anchor="middle"
+    dominant-baseline="middle"
+    fill="#f8f9fa"
+    font-family="Georgia, 'Times New Roman', Times, serif"
+    font-size="15"
+    font-weight="700"
+    letter-spacing="-0.6"
+  >GWiki</text>
 </svg>

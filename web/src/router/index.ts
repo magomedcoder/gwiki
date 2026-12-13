@@ -84,6 +84,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/wiki/page.vue'),
       },
       {
+        path: '',
+        name: 'wiki-home',
+        component: () => import('@/views/wiki/page.vue'),
+      },
+      {
         path: ':slug(.*)',
         name: 'wiki-page',
         component: () => import('@/views/wiki/page.vue'),

@@ -32,13 +32,7 @@ func (h *Handler) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	isReceive := strings.Contains(r.URL.Path, "git-receive-pack") || service == "git-receive-pack"
 
 	actor, err := h.gitActor(r)
-	if err != nil {
-		w.Header().Set("WWW-Authenticate", `Basic realm="GWiki git"`)
-		http.Error(w, "auth required", http.StatusUnauthorized)
-		return
-	}
-
-	if actor.Email == "" {
+	if err != nil || actor.Email == "" {
 		w.Header().Set("WWW-Authenticate", `Basic realm="GWiki git"`)
 		http.Error(w, "auth required", http.StatusUnauthorized)
 		return

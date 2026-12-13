@@ -41,6 +41,8 @@ const asDir = ref(false)
 const overwrite = ref(false)
 const fileField = ref<File | null>(null)
 const moveTo = ref('')
+const folders = ref<string[]>([])
+const folderField = ref('')
 
 const folder = computed(() => (view.value?.is_dir ? view.value.path : parentPath(view.value?.path ?? props.path)))
 const cloneCommand = computed(() => (view.value?.clone_url ? `git clone ${view.value.clone_url}` : ''))
@@ -67,7 +69,19 @@ function open(kind: Exclude<Dialog, null>, entryPath = '') {
   overwrite.value = false
   fileField.value = null
   moveTo.value = entryPath
+  folderField.value = folder.value
   dialog.value = kind
+  if (kind === 'create' || kind === 'upload') {
+    void loadFolders()
+  }
+}
+
+async function loadFolders() {
+  try {
+    folders.value = await filesApi.listFolders(props.branch)
+  } catch {
+    folders.value = []
+  }
 }
 
 function close() {
@@ -98,13 +112,13 @@ function submit() {
 
     const f = fileField.value
     return run(async () => {
-      await filesApi.upload(props.branch, folder.value, f, nameField.value.trim(), overwrite.value)
+      await filesApi.upload(props.branch, folderField.value, f, nameField.value.trim(), overwrite.value)
     })
   }
 
   if (dialog.value === 'create') {
     return run(async () => {
-      await filesApi.createFile(props.branch, folder.value, nameField.value.trim(), contentField.value, asDir.value)
+      await filesApi.createFile(props.branch, folderField.value, nameField.value.trim(), contentField.value, asDir.value)
     })
   }
 
@@ -253,9 +267,6 @@ onMounted(() => {
           >
             {{ $t('files.open_page') }}
           </RouterLink>
-          <a v-if="view.raw_url" :href="view.raw_url" target="_blank" rel="noopener" class="wiki-btn wiki-btn-sm">
-            <Icon name="download" :size="14" />{{ $t('files.download') }}
-          </a>
           <template v-if="view.can_edit">
             <button type="button" class="wiki-btn wiki-btn-sm" @click="open('move', view.path)">
               <Icon name="move" :size="14" />{{ $t('files.move') }}
@@ -302,6 +313,13 @@ onMounted(() => {
       <template v-if="dialog === 'upload'">
         <FilePick :model-value="fileField" @update:model-value="onPicked" />
         <label class="wiki-label">
+          {{ $t('files.folder') }}
+          <select v-model="folderField" class="wiki-input">
+            <option value="">{{ $t('media.root') }}</option>
+            <option v-for="f in folders" :key="f" :value="f">{{ f }}</option>
+          </select>
+        </label>
+        <label class="wiki-label">
           {{ $t('files.name') }}
           <input v-model="nameField" class="wiki-input" />
         </label>
@@ -309,6 +327,13 @@ onMounted(() => {
       </template>
 
       <template v-else-if="dialog === 'create'">
+        <label class="wiki-label">
+          {{ $t('files.folder') }}
+          <select v-model="folderField" class="wiki-input">
+            <option value="">{{ $t('media.root') }}</option>
+            <option v-for="f in folders" :key="f" :value="f">{{ f }}</option>
+          </select>
+        </label>
         <label class="wiki-label">
           {{ $t('files.name') }}
           <input v-model="nameField" class="wiki-input" required />
