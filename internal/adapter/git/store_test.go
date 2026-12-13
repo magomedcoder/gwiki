@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	gogit "github.com/go-git/go-git/v6"
 	"github.com/magomedcoder/gwiki/internal/domain"
 )
 
@@ -128,5 +129,45 @@ func TestWriteBatchMedia(t *testing.T) {
 	exists, err = store.Exists(ctx, "main", "media/a.png")
 	if err != nil || exists {
 		t.Fatalf("exists=%v err=%v", exists, err)
+	}
+}
+
+func TestNewLocalEmptyExistingRepo(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := gogit.PlainInit(dir, false); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := NewLocal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.RelocateLoose(context.Background(), "main", []string{"main"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.repo.Head(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNewLocalWithGlobalGpgSign(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, ".gitconfig"))
+	t.Setenv("GIT_CONFIG_SYSTEM", filepath.Join(home, "nosystem"))
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[commit]\n\tgpgSign = true\n[tag]\n\tgpgSign = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.Write(context.Background(), "main", "a.md", []byte("ok"), "правка"); err != nil {
+		t.Fatal(err)
 	}
 }

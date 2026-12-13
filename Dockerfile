@@ -1,27 +1,28 @@
-FROM node:22-alpine AS css
+FROM node:22-alpine AS web
 
-WORKDIR /src
+WORKDIR /src/gwiki/web
 
 RUN corepack enable && corepack prepare yarn@1.22.22 --activate
 
-COPY package.json yarn.lock ./
+COPY web/package.json gwiki/web/yarn.lock ./
 RUN yarn install --frozen-lockfile
 
-COPY resources ./resources
-COPY internal/adapter/html/renderer.go ./internal/adapter/html/renderer.go
-RUN yarn build:css
+COPY langs /src/gwiki/langs
+COPY web ./
+RUN yarn build
 
 FROM golang:1.27.1-alpine AS builder
 
 RUN apk add --no-cache gcc musl-dev
 
-WORKDIR /src
+WORKDIR /src/gwiki
 
 COPY go.mod go.sum ./
+
 RUN go mod download
 
 COPY . .
-COPY --from=css /src/resources/css/tailwindcss.css ./resources/css/tailwindcss.css
+COPY --from=web /src/gwiki/web/dist ./web/dist
 
 RUN CGO_ENABLED=1 go build -o /out/gwiki ./cmd/gwiki
 

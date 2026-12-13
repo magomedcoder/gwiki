@@ -1,60 +1,53 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/magomedcoder/gwiki/internal/domain"
+	"github.com/magomedcoder/repo/pkg/httpx"
 )
 
-const mediaFormMemory = domain.MaxMediaBytes + 64<<10
+func escapeQuery(v string) string {
+	return url.QueryEscape(v)
+}
 
-func splitMediaPath(path string) (branch, rel string, ok bool) {
-	after, ok0 := strings.CutPrefix(path, "/b/")
-	if !ok0 {
-		return "", "", false
+func mediaBranch(c *httpx.Context) string {
+	if name := strings.TrimSpace(c.Query("branch")); name != "" {
+		return name
 	}
 
-	parts := strings.Split(strings.Trim(after, "/"), "/")
-	if len(parts) < 3 || parts[1] != domain.MediaDir {
-		return "", "", false
+	if c.R.MultipartForm != nil {
+		if v := c.R.MultipartForm.Value["branch"]; len(v) > 0 && strings.TrimSpace(v[0]) != "" {
+			return strings.TrimSpace(v[0])
+		}
 	}
 
-	branch = parts[0]
-	rel = domain.MediaDir + "/" + strings.Join(parts[2:], "/")
-	return branch, rel, true
+	return domain.DefaultBranch
 }
 
 func (h *Handler) serveMedia(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, h.t(r, "errors.method_not_allowed"), http.StatusMethodNotAllowed)
-		return
-	}
-
-	branchName, rel, ok := splitMediaPath(r.URL.Path)
-	if !ok {
-		h.notFound(w, r)
-		return
-	}
-
-	branch, err := h.wiki.OpenBranch(r.Context(), branchName)
+	rel := domain.MediaDir + "/" + r.PathValue("rest")
+	branch, err := h.wiki.OpenBranch(r.Context(), r.PathValue("branch"))
 	if errors.Is(err, domain.ErrInvalidBranch) || errors.Is(err, domain.ErrNotFound) {
-		h.notFound(w, r)
+		http.Error(w, h.t(r, "not_found"), http.StatusNotFound)
 		return
 	}
+
 	if err != nil {
 		log.Printf("медиа ветка: %v", err)
-		http.Error(w, h.t(r, "errors.open_file"), http.StatusInternalServerError)
+		http.Error(w, h.t(r, "open_file"), http.StatusInternalServerError)
 		return
 	}
 
 	actor := actorFrom(r)
 	if !branch.Public && actor.Email == "" {
-		h.denyPrivate(w, r)
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		http.Error(w, h.t(r, "unauthorized"), http.StatusUnauthorized)
 		return
 	}
 
@@ -65,12 +58,13 @@ func (h *Handler) serveMedia(w http.ResponseWriter, r *http.Request) {
 
 	data, contentType, err := h.wiki.ReadMedia(r.Context(), draft, branch.Name, rel)
 	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrInvalidMediaPath) {
-		h.notFound(w, r)
+		http.Error(w, h.t(r, "not_found"), http.StatusNotFound)
 		return
 	}
+
 	if err != nil {
 		log.Printf("медиа: %v", err)
-		http.Error(w, h.t(r, "errors.open_file"), http.StatusInternalServerError)
+		http.Error(w, h.t(r, "open_file"), http.StatusInternalServerError)
 		return
 	}
 
@@ -89,124 +83,63 @@ func (h *Handler) serveMedia(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) mediaAPI(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		h.listMedia(w, r)
-	case http.MethodPost:
-		h.uploadMedia(w, r)
-	case http.MethodDelete:
-		h.deleteMedia(w, r)
-	default:
-		http.Error(w, h.t(r, "errors.method_not_allowed"), http.StatusMethodNotAllowed)
+func (h *Handler) listMedia(c *httpx.Context) error {
+	items, err := h.wiki.ListMedia(c.Ctx(), h.sessionToken(c.R), mediaBranch(c))
+	if err != nil {
+		return h.failAs(c, normalizeBranchErr(err), "branch_not_found")
 	}
+
+	out := make([]mediaItemDTO, 0, len(items))
+	for _, item := range items {
+		out = append(out, toMedia(item))
+	}
+
+	return httpx.OK(c, map[string]any{"items": out})
 }
 
-func (h *Handler) listMedia(w http.ResponseWriter, r *http.Request) {
-	branch := requestedBranch(r)
-	items, err := h.wiki.ListMedia(r.Context(), h.sessionToken(r), branch)
-	if errors.Is(err, domain.ErrInvalidBranch) || errors.Is(err, domain.ErrNotFound) {
-		http.Error(w, h.t(r, "errors.branch_not_found"), http.StatusNotFound)
-		return
+func (h *Handler) uploadMedia(c *httpx.Context) error {
+	if err := c.R.ParseMultipartForm(mediaFormMemory); err != nil {
+		return h.bad(c, err)
 	}
 
+	file, header, err := c.R.FormFile("file")
 	if err != nil {
-		log.Printf("список медиа: %v", err)
-		http.Error(w, h.t(r, "errors.load_media"), http.StatusInternalServerError)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
-}
-
-func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
-	file, header, err := r.FormFile("file")
-	if err != nil {
-		http.Error(w, h.t(r, "errors.file_missing"), http.StatusBadRequest)
-		return
+		return h.errorCode(c, http.StatusBadRequest, "file_missing")
 	}
 	defer file.Close()
 
 	data, err := io.ReadAll(io.LimitReader(file, domain.MaxMediaBytes+1))
 	if err != nil {
-		http.Error(w, h.t(r, "errors.read_file"), http.StatusBadRequest)
-		return
-	}
-	if len(data) > domain.MaxMediaBytes {
-		http.Error(w, h.t(r, "errors.file_too_large"), http.StatusRequestEntityTooLarge)
-		return
+		return h.errorCode(c, http.StatusBadRequest, "read_file")
 	}
 
-	folder := strings.TrimSpace(r.FormValue("folder"))
-	name := strings.TrimSpace(r.FormValue("name"))
+	if len(data) > domain.MaxMediaBytes {
+		return h.errorCode(c, http.StatusRequestEntityTooLarge, "file_too_large")
+	}
+
+	folder := strings.TrimSpace(c.R.FormValue("folder"))
+	name := strings.TrimSpace(c.R.FormValue("name"))
 	if name == "" && header != nil {
 		name = header.Filename
 	}
-	overwrite := r.FormValue("overwrite") == "1" || r.FormValue("overwrite") == "true"
 
-	item, err := h.wiki.StageMedia(r.Context(), h.sessionToken(r), requestedBranch(r), folder, name, data, overwrite)
-	if errors.Is(err, domain.ErrMediaTooLarge) {
-		http.Error(w, h.t(r, "errors.file_too_large"), http.StatusRequestEntityTooLarge)
-		return
-	}
-
-	if errors.Is(err, domain.ErrMediaExists) {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "exists"})
-		return
-	}
-
-	if errors.Is(err, domain.ErrInvalidMediaPath) {
-		http.Error(w, h.t(r, "errors.invalid_path"), http.StatusBadRequest)
-		return
-	}
-
-	if errors.Is(err, domain.ErrInvalidBranch) || errors.Is(err, domain.ErrNotFound) {
-		http.Error(w, h.t(r, "errors.branch_not_found"), http.StatusNotFound)
-		return
-	}
-
+	overwrite := truthy(c.R.FormValue("overwrite"))
+	item, err := h.wiki.StageMedia(c.Ctx(), h.sessionToken(c.R), mediaBranch(c), folder, name, data, overwrite)
 	if err != nil {
-		log.Printf("загрузка медиа: %v", err)
-		http.Error(w, h.t(r, "errors.upload_file"), http.StatusInternalServerError)
-		return
+		return h.failAs(c, normalizeBranchErr(err), "branch_not_found")
 	}
 
-	writeJSON(w, http.StatusCreated, item)
+	return httpx.Created(c, toMedia(item))
 }
 
-func (h *Handler) deleteMedia(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimSpace(r.URL.Query().Get("path"))
-	if path == "" {
-		path = strings.TrimSpace(r.FormValue("path"))
-	}
-
-	err := h.wiki.DeleteMedia(r.Context(), h.sessionToken(r), requestedBranch(r), path)
-	if errors.Is(err, domain.ErrNotFound) {
-		http.Error(w, h.t(r, "errors.file_not_found"), http.StatusNotFound)
-		return
-	}
-
-	if errors.Is(err, domain.ErrInvalidMediaPath) {
-		http.Error(w, h.t(r, "errors.invalid_path"), http.StatusBadRequest)
-		return
-	}
-
-	if errors.Is(err, domain.ErrInvalidBranch) {
-		http.Error(w, h.t(r, "errors.branch_not_found"), http.StatusNotFound)
-		return
-	}
-
+func (h *Handler) deleteMedia(c *httpx.Context) error {
+	path := strings.TrimSpace(c.Query("path"))
+	err := h.wiki.DeleteMedia(c.Ctx(), h.sessionToken(c.R), mediaBranch(c), path)
 	if err != nil {
-		log.Printf("удаление медиа: %v", err)
-		http.Error(w, h.t(r, "errors.delete_file"), http.StatusInternalServerError)
-		return
+		return h.failAs(c, normalizeBranchErr(err), "file_not_found")
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	return c.NoContent()
 }
 
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
+const mediaFormMemory = domain.MaxMediaBytes + 64<<10

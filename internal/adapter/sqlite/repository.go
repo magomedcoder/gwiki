@@ -4,11 +4,10 @@ import (
 	"context"
 	"log"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/magomedcoder/gwiki/internal/domain"
-	"gorm.io/driver/sqlite"
+	"github.com/magomedcoder/repo/pkg/sqliteutil"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
@@ -50,20 +49,16 @@ func (revisionRow) TableName() string {
 }
 
 func Open(path string) (*Repository, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
-
-	db, err := gorm.Open(sqlite.Open(path), &gorm.Config{
-		Logger: logger.New(log.New(os.Stdout, "\r\n", log.LstdFlags), logger.Config{
-			SlowThreshold:             time.Second,
-			LogLevel:                  logger.Warn,
-			IgnoreRecordNotFoundError: true,
-		}),
-	})
+	db, err := sqliteutil.Open(path)
 	if err != nil {
 		return nil, err
 	}
+
+	db.Logger = logger.New(log.New(os.Stderr, "\r\n", log.LstdFlags), logger.Config{
+		SlowThreshold:             time.Second,
+		LogLevel:                  logger.Warn,
+		IgnoreRecordNotFoundError: true,
+	})
 
 	if err := db.AutoMigrate(&pageRow{}, &revisionRow{}, &branchRow{}, &userRow{}, &sessionRow{}, &attemptRow{}); err != nil {
 		return nil, err
@@ -74,6 +69,16 @@ func Open(path string) (*Repository, error) {
 	}
 
 	return &Repository{db: db}, nil
+}
+
+func (r *Repository) Close() error {
+	_ = sqliteutil.CheckpointWAL(r.db)
+	sqlDB, err := r.db.DB()
+	if err != nil {
+		return err
+	}
+
+	return sqlDB.Close()
 }
 
 func migrateBranches(db *gorm.DB) error {

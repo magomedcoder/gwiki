@@ -1,18 +1,29 @@
 package httpapi
 
 import (
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/magomedcoder/repo/pkg/httpware"
+	"github.com/magomedcoder/repo/pkg/httpx"
 )
 
 func cookieName(secure bool) string {
 	if secure {
 		return "__Host-gwiki_session"
 	}
+
 	return "gwiki_session"
+}
+
+func csrfCookieName(secure bool) string {
+	if secure {
+		return "__Host-gwiki_csrf"
+	}
+
+	return "gwiki_csrf"
 }
 
 func (h *Handler) setCookie(w http.ResponseWriter, r *http.Request, token string, exp time.Time) {
@@ -42,7 +53,7 @@ func (h *Handler) clearCookie(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) cookieSecure(r *http.Request) bool {
-	return h.secure || r.TLS != nil
+	return h.secure || httpware.IsHTTPS(r, httpware.DefaultTrust.Contains)
 }
 
 func (h *Handler) sessionToken(r *http.Request) string {
@@ -50,15 +61,17 @@ func (h *Handler) sessionToken(r *http.Request) string {
 	if err != nil {
 		return ""
 	}
+
 	return c.Value
 }
 
+func (h *Handler) csrfToken(w http.ResponseWriter, r *http.Request) {
+	token := httpware.EnsureCSRFCookie(w, r, h.csrf)
+	_ = (&httpx.Context{W: w, R: r}).JSON(http.StatusOK, map[string]string{"csrf_token": token})
+}
+
 func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || host == "" {
-		return r.RemoteAddr
-	}
-	return host
+	return httpware.ClientIP(r)
 }
 
 func clientHint(r *http.Request) string {
@@ -66,6 +79,7 @@ func clientHint(r *http.Request) string {
 	if len(ua) > 512 {
 		ua = ua[:512]
 	}
+
 	return ua
 }
 
@@ -73,15 +87,19 @@ func safeNext(raw string) string {
 	if raw == "" || len(raw) > 2048 || strings.ContainsAny(raw, "\\\r\n\t ") {
 		return "/"
 	}
+
 	if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") {
 		return "/"
 	}
+
 	u, err := url.Parse(raw)
 	if err != nil || u.IsAbs() || u.Host != "" || u.Scheme != "" {
 		return "/"
 	}
+
 	if !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(u.Path, "//") {
 		return "/"
 	}
+
 	return u.RequestURI()
 }

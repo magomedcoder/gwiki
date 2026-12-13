@@ -1,116 +1,103 @@
 package httpapi
 
 import (
-	"errors"
-	"log"
 	"net/http"
 
 	"github.com/magomedcoder/gwiki/internal/domain"
-	"github.com/magomedcoder/gwiki/internal/usecase"
+	"github.com/magomedcoder/repo/pkg/httpx"
 )
 
-func (h *Handler) branches(w http.ResponseWriter, r *http.Request) {
-	actor := actorFrom(r)
-	if !actor.Admin {
-		http.Error(w, h.t(r, "errors.forbidden"), http.StatusForbidden)
-		return
-	}
-
-	switch r.Method {
-	case http.MethodGet:
-		h.renderBranches(w, r, "", h.branchNotice(r, r.URL.Query().Get("notice")), http.StatusOK, "", "", false)
-	case http.MethodPost:
-		h.submitBranch(w, r)
-	default:
-		http.Error(w, h.t(r, "errors.method_not_allowed"), http.StatusMethodNotAllowed)
-	}
-}
-
-func (h *Handler) submitBranch(w http.ResponseWriter, r *http.Request) {
-	action := r.FormValue("action")
-	name := r.FormValue("name")
-	public := r.FormValue("public") == "1"
-	var err error
-	var notice string
-	switch action {
-	case "create":
-		_, err = h.wiki.CreateBranch(r.Context(), name, public)
-		notice = "created"
-	case "public":
-		err = h.wiki.SetBranchPublic(r.Context(), r.FormValue("name"), true)
-		notice = "public"
-	case "private":
-		err = h.wiki.SetBranchPublic(r.Context(), r.FormValue("name"), false)
-		notice = "private"
-	case "delete":
-		err = h.wiki.DeleteBranch(r.Context(), r.FormValue("name"))
-		notice = "deleted"
-	default:
-		http.Error(w, h.t(r, "errors.bad_request"), http.StatusBadRequest)
-		return
-	}
-
+func (h *Handler) listBranches(c *httpx.Context) error {
+	authed := actorFrom(c.R).Email != ""
+	branches, err := h.wiki.VisibleBranches(c.Ctx(), authed)
 	if err != nil {
-		message, status := h.branchFailure(r, err)
-		if status == http.StatusInternalServerError {
-			log.Printf("ветка: %v", err)
-			http.Error(w, h.t(r, "errors.branches"), status)
-			return
-		}
-		h.renderBranches(w, r, message, "", status, action, name, public)
-		return
+		return h.fail(c, err)
 	}
 
-	http.Redirect(w, r, "/branches?notice="+notice, http.StatusSeeOther)
+	out := make([]branchDTO, 0, len(branches))
+	for _, b := range branches {
+		out = append(out, toBranch(b))
+	}
+
+	return httpx.OK(c, map[string]any{"branches": out})
 }
 
-func (h *Handler) renderBranches(w http.ResponseWriter, r *http.Request, message, notice string, status int, action, name string, public bool) {
-	branches, err := h.wiki.ListBranches(r.Context())
+type createBranchRequest struct {
+	Name   string `json:"name"`
+	Public bool   `json:"public"`
+}
+
+func (h *Handler) createBranch(c *httpx.Context) error {
+	req, err := httpx.BindJSON[createBranchRequest](c)
 	if err != nil {
-		log.Printf("список веток: %v", err)
-		http.Error(w, h.t(r, "errors.branches"), http.StatusInternalServerError)
-		return
+		return h.bad(c, err)
 	}
 
-	w.WriteHeader(status)
-	h.view.Branches(w, usecase.BranchesPage{
-		Branches: branches,
-		Error:    message,
-		Notice:   notice,
-		Form:     action,
-		Draft: usecase.BranchDraft{
-			Name:   name,
-			Public: public,
-		},
-	}, actorFrom(r), langFrom(r))
+	branch, err := h.wiki.CreateBranch(c.Ctx(), req.Name, req.Public)
+	if err != nil {
+		return h.failAs(c, err, "branch_missing")
+	}
+
+	return httpx.Created(c, toBranch(branch))
 }
 
-func (h *Handler) branchFailure(r *http.Request, err error) (string, int) {
-	switch {
-	case errors.Is(err, domain.ErrInvalidBranch):
-		return h.t(r, "errors.invalid_branch"), http.StatusBadRequest
-	case errors.Is(err, domain.ErrBranchTaken):
-		return h.t(r, "errors.branch_taken"), http.StatusConflict
-	case errors.Is(err, domain.ErrDefaultBranch):
-		return h.t(r, "errors.default_branch"), http.StatusConflict
-	case errors.Is(err, domain.ErrNotFound):
-		return h.t(r, "errors.branch_missing"), http.StatusNotFound
-	default:
-		return "", http.StatusInternalServerError
-	}
+type updateBranchRequest struct {
+	Public *bool `json:"public"`
 }
 
-func (h *Handler) branchNotice(r *http.Request, code string) string {
-	switch code {
-	case "created":
-		return h.t(r, "notice.branch_created")
-	case "public":
-		return h.t(r, "notice.branch_public")
-	case "private":
-		return h.t(r, "notice.branch_private")
-	case "deleted":
-		return h.t(r, "notice.branch_deleted")
-	default:
-		return ""
+func (h *Handler) updateBranch(c *httpx.Context) error {
+	req, err := httpx.BindJSON[updateBranchRequest](c)
+	if err != nil || req.Public == nil {
+		return h.errorCode(c, http.StatusBadRequest, "bad_request")
 	}
+
+	name := c.Param("name")
+	if err := h.wiki.SetBranchPublic(c.Ctx(), name, *req.Public); err != nil {
+		return h.failAs(c, err, "branch_missing")
+	}
+
+	branch, err := h.wiki.OpenBranch(c.Ctx(), name)
+	if err != nil {
+		return h.failAs(c, err, "branch_missing")
+	}
+
+	return httpx.OK(c, toBranch(branch))
+}
+
+func (h *Handler) deleteBranch(c *httpx.Context) error {
+	if err := h.wiki.DeleteBranch(c.Ctx(), c.Param("name")); err != nil {
+		return h.failAs(c, err, "branch_missing")
+	}
+
+	return c.NoContent()
+}
+
+func (h *Handler) openBranch(c *httpx.Context) (domain.Branch, bool, error) {
+	branch, err := h.wiki.OpenBranch(c.Ctx(), c.Param("branch"))
+	if err != nil {
+		return domain.Branch{}, false, h.failAs(c, normalizeBranchErr(err), "branch_not_found")
+	}
+
+	return branch, true, nil
+}
+
+func normalizeBranchErr(err error) error {
+	if isInvalidBranch(err) {
+		return domain.ErrNotFound
+	}
+
+	return err
+}
+
+func (h *Handler) openReadable(c *httpx.Context) (domain.Branch, bool, error) {
+	branch, ok, err := h.openBranch(c)
+	if !ok {
+		return branch, false, err
+	}
+
+	if !branch.Public && actorFrom(c.R).Email == "" {
+		return branch, false, h.errorCode(c, http.StatusUnauthorized, "unauthorized")
+	}
+
+	return branch, true, nil
 }

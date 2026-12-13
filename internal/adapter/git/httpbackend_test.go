@@ -99,7 +99,7 @@ func TestHTTPBackendPush(t *testing.T) {
 	if err := store.ResetWorktree(); err != nil {
 		t.Fatal(err)
 	}
-	
+
 	data, err := store.Read(ctx, "main", "pushed.md")
 	if err != nil || string(data) != "from push\n" {
 		t.Fatalf("after push: %q %v", data, err)

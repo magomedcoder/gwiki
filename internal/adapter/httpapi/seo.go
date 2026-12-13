@@ -48,13 +48,17 @@ func markIndexable(w http.ResponseWriter, indexable bool) {
 }
 
 func (h *Handler) absolute(r *http.Request, path string) string {
+	if h.publicURL != "" {
+		return h.publicURL + path
+	}
+
 	host := r.Host
 	if host == "" || strings.ContainsAny(host, " \r\n\\/") {
 		return ""
 	}
 
 	scheme := "http"
-	if h.secure || r.TLS != nil {
+	if h.cookieSecure(r) {
 		scheme = "https"
 	}
 
@@ -63,14 +67,14 @@ func (h *Handler) absolute(r *http.Request, path string) string {
 
 func (h *Handler) robots(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, h.t(r, "errors.method_not_allowed"), http.StatusMethodNotAllowed)
+		http.Error(w, h.t(r, "method_not_allowed"), http.StatusMethodNotAllowed)
 		return
 	}
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	w.Header().Set("X-Robots-Tag", "noindex")
-	body := "User-agent: *\nAllow: /\nDisallow: /login\nDisallow: /logout\nDisallow: /lang\nDisallow: /edit\nDisallow: /history\nDisallow: /users\nDisallow: /branches\nDisallow: /media\nDisallow: /account\nDisallow: /files\nDisallow: /git\n"
+	body := "User-agent: *\nAllow: /\nDisallow: /api\nDisallow: /login\nDisallow: /edit\nDisallow: /history\nDisallow: /users\nDisallow: /branches\nDisallow: /account\nDisallow: /files\nDisallow: /git\n"
 	if origin := h.absolute(r, ""); origin != "" {
 		body += "\nSitemap: " + origin + "/sitemap.xml\n"
 	}
@@ -79,20 +83,20 @@ func (h *Handler) robots(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, h.t(r, "errors.method_not_allowed"), http.StatusMethodNotAllowed)
+		http.Error(w, h.t(r, "method_not_allowed"), http.StatusMethodNotAllowed)
 		return
 	}
 
 	origin := h.absolute(r, "")
 	if origin == "" {
-		http.Error(w, h.t(r, "errors.bad_request"), http.StatusBadRequest)
+		http.Error(w, h.t(r, "bad_request"), http.StatusBadRequest)
 		return
 	}
 
 	entries, err := h.wiki.Sitemap(r.Context())
 	if err != nil {
 		log.Printf("карта сайта: %v", err)
-		http.Error(w, h.t(r, "errors.sitemap"), http.StatusInternalServerError)
+		http.Error(w, h.t(r, "sitemap"), http.StatusInternalServerError)
 		return
 	}
 	entries = foldHome(entries, h.home)

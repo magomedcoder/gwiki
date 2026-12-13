@@ -4,11 +4,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/magomedcoder/gwiki/resources"
+	"github.com/magomedcoder/gwiki/langs"
 )
 
 func TestLoadAndFallback(t *testing.T) {
-	bundle, err := Load(resources.FS)
+	bundle, err := Load(langs.FS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,20 +17,16 @@ func TestLoadAndFallback(t *testing.T) {
 		t.Fatalf("supported %+v", bundle.Languages())
 	}
 
-	if got := bundle.T("en", "nav.pages"); got != "Pages" {
+	if got := bundle.T("en", "unauthorized"); got != "Sign in required." {
 		t.Fatalf("en = %q", got)
 	}
 
-	if got := bundle.T("ru", "nav.pages"); got != "Страницы" {
+	if got := bundle.T("ru", "unauthorized"); got != "Требуется вход." {
 		t.Fatalf("ru = %q", got)
 	}
 
-	if got := bundle.T("de", "nav.pages"); got != "Страницы" {
+	if got := bundle.T("de", "unauthorized"); got != "Требуется вход." {
 		t.Fatalf("fallback = %q", got)
-	}
-
-	if got := bundle.T("en", "page.history_title", "Intro"); got != "History: Intro" {
-		t.Fatalf("format = %q", got)
 	}
 
 	if got := bundle.T("en", "missing.key"); got != "missing.key" {
@@ -41,14 +37,33 @@ func TestLoadAndFallback(t *testing.T) {
 		t.Fatalf("locale = %q", got)
 	}
 
-	client := bundle.ClientMessages("en")
-	if client["js.media.no_file"] != "No file selected" {
-		t.Fatalf("client %+v", client)
+	langs := bundle.Languages()
+	if len(langs) != 2 || langs[0].Code != "en" || langs[0].Label != "English" {
+		t.Fatalf("languages %+v", langs)
+	}
+}
+
+func TestEmbeddedCatalogsHaveSameKeys(t *testing.T) {
+	bundle, err := Load(langs.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for key := range bundle.messages["en"] {
+		if _, ok := bundle.messages["ru"][key]; !ok {
+			t.Errorf("ru is missing %q", key)
+		}
+	}
+
+	for key := range bundle.messages["ru"] {
+		if _, ok := bundle.messages["en"][key]; !ok {
+			t.Errorf("en is missing %q", key)
+		}
 	}
 }
 
 func TestResolveOrder(t *testing.T) {
-	bundle, err := Load(resources.FS)
+	bundle, err := Load(langs.FS)
 	if err != nil {
 		t.Fatal(err)
 	}

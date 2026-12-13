@@ -1,189 +1,147 @@
 package httpapi
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
-	"github.com/magomedcoder/gwiki/internal/domain"
 	"github.com/magomedcoder/gwiki/internal/usecase"
+	"github.com/magomedcoder/repo/pkg/httpx"
 )
 
-func (h *Handler) users(w http.ResponseWriter, r *http.Request) {
-	actor := actorFrom(r)
-	if !actor.Admin {
-		http.Error(w, h.t(r, "errors.forbidden"), http.StatusForbidden)
-		return
-	}
-
-	switch r.Method {
-	case http.MethodGet:
-		h.renderUsers(w, r, "", h.noticeText(r, r.URL.Query().Get("notice")), http.StatusOK, "", usecase.UserDraft{})
-	case http.MethodPost:
-		h.submitUsers(w, r, actor)
-	default:
-		http.Error(w, h.t(r, "errors.method_not_allowed"), http.StatusMethodNotAllowed)
-	}
-}
-
-func (h *Handler) submitUsers(w http.ResponseWriter, r *http.Request, actor usecase.Actor) {
-	action := r.FormValue("action")
-	draft := usecase.UserDraft{
-		Email:         r.FormValue("email"),
-		OriginalEmail: r.FormValue("original_email"),
-		FirstName:     r.FormValue("first_name"),
-		LastName:      r.FormValue("last_name"),
-		Admin:         r.FormValue("admin") == "1",
-		Blocked:       r.FormValue("blocked") == "1",
-	}
-	var err error
-	var notice string
-	switch action {
-	case "create":
-		err = h.auth.CreateUser(r.Context(), usecase.Account{
-			FirstName: draft.FirstName,
-			LastName:  draft.LastName,
-			Email:     draft.Email,
-			Password:  r.FormValue("password"),
-			Admin:     draft.Admin,
-		})
-		notice = "created"
-	case "update":
-		err = h.auth.UpdateUser(r.Context(), actor.ID, draft.OriginalEmail, usecase.Account{
-			FirstName: draft.FirstName,
-			LastName:  draft.LastName,
-			Email:     draft.Email,
-			Password:  r.FormValue("password"),
-			Admin:     draft.Admin,
-		}, draft.Blocked)
-		notice = "updated"
-	case "delete":
-		draft.OriginalEmail = draft.Email
-		err = h.auth.DeleteUser(r.Context(), actor.ID, draft.Email)
-		notice = "deleted"
-	case "block":
-		err = h.auth.SetBlocked(r.Context(), actor.ID, draft.Email, true)
-		notice = "blocked"
-	case "unblock":
-		err = h.auth.SetBlocked(r.Context(), actor.ID, draft.Email, false)
-		notice = "unblocked"
-	default:
-		http.Error(w, h.t(r, "errors.bad_request"), http.StatusBadRequest)
-		return
-	}
-
+func (h *Handler) listUsers(c *httpx.Context) error {
+	users, err := h.auth.ListUsers(c.Ctx(), actorFrom(c.R).ID)
 	if err != nil {
-		message, status := h.userFailure(r, err)
-		if status == http.StatusInternalServerError {
-			http.Error(w, h.t(r, "errors.users"), status)
-			return
-		}
-		h.renderUsers(w, r, message, "", status, action, draft)
-		return
+		return h.fail(c, err)
 	}
 
-	http.Redirect(w, r, "/users?notice="+notice, http.StatusSeeOther)
+	out := make([]managedUserDTO, 0, len(users))
+	for _, u := range users {
+		out = append(out, toManaged(u))
+	}
+
+	return httpx.OK(c, map[string]any{"users": out})
 }
 
-func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, h.t(r, "errors.method_not_allowed"), http.StatusMethodNotAllowed)
-		return
+func toManaged(u usecase.ManagedUser) managedUserDTO {
+	return managedUserDTO{
+		Email:     u.Email,
+		FirstName: u.FirstName,
+		LastName:  u.LastName,
+		Admin:     u.Admin,
+		Blocked:   u.Blocked,
+		Self:      u.Self,
 	}
+}
 
-	if r.FormValue("password") != r.FormValue("password_confirm") {
-		http.Error(w, h.t(r, "errors.password_mismatch"), http.StatusBadRequest)
-		return
-	}
+type createUserRequest struct {
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+	Admin     bool   `json:"admin"`
+}
 
-	actor := actorFrom(r)
-	err := h.auth.ChangeOwnPassword(r.Context(), actor.ID, r.FormValue("current_password"), r.FormValue("password"))
+func (h *Handler) createUser(c *httpx.Context) error {
+	req, err := httpx.BindJSON[createUserRequest](c)
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidCredentials) {
-			http.Error(w, h.t(r, "errors.wrong_current_password"), http.StatusUnauthorized)
-			return
-		}
-
-		message, status := h.userFailure(r, err)
-		if status == http.StatusInternalServerError {
-			http.Error(w, h.t(r, "errors.password_change"), status)
-			return
-		}
-
-		http.Error(w, message, status)
-		return
+		return h.bad(c, err)
 	}
 
-	h.clearCookie(w, r)
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h *Handler) renderUsers(w http.ResponseWriter, r *http.Request, message, notice string, status int, action string, draft usecase.UserDraft) {
-	actor := actorFrom(r)
-	users, err := h.auth.ListUsers(r.Context(), actor.ID)
+	err = h.auth.CreateUser(c.Ctx(), usecase.Account{
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Email:     req.Email,
+		Password:  req.Password,
+		Admin:     req.Admin,
+	})
 	if err != nil {
-		http.Error(w, h.t(r, "errors.users"), http.StatusInternalServerError)
-		return
+		return h.failAs(c, err, "user_not_found")
 	}
 
-	if draft.OriginalEmail != "" && strings.EqualFold(draft.OriginalEmail, actor.Email) {
-		draft.Self = true
+	return httpx.Created(c, map[string]string{"email": strings.ToLower(strings.TrimSpace(req.Email))})
+}
+
+type updateUserRequest struct {
+	FirstName *string `json:"first_name"`
+	LastName  *string `json:"last_name"`
+	Email     *string `json:"email"`
+	Password  *string `json:"password"`
+	Admin     *bool   `json:"admin"`
+	Blocked   *bool   `json:"blocked"`
+}
+
+func (r updateUserRequest) onlyBlocked() bool {
+	return r.Blocked != nil && r.FirstName == nil && r.LastName == nil && r.Email == nil && r.Password == nil && r.Admin == nil
+}
+
+func (h *Handler) updateUser(c *httpx.Context) error {
+	req, err := httpx.BindJSON[updateUserRequest](c)
+	if err != nil {
+		return h.bad(c, err)
 	}
 
-	if action == "delete" {
-		for _, user := range users {
-			if strings.EqualFold(user.Email, draft.Email) {
-				draft.FirstName = user.FirstName
-				draft.LastName = user.LastName
-				break
-			}
+	actor := actorFrom(c.R)
+	current := strings.TrimSpace(c.Param("email"))
+	if req.onlyBlocked() {
+		if err := h.auth.SetBlocked(c.Ctx(), actor.ID, current, *req.Blocked); err != nil {
+			return h.failAs(c, err, "user_not_found")
+		}
+
+		return c.NoContent()
+	}
+
+	users, err := h.auth.ListUsers(c.Ctx(), actor.ID)
+	if err != nil {
+		return h.fail(c, err)
+	}
+
+	var existing *usecase.ManagedUser
+	for i := range users {
+		if strings.EqualFold(users[i].Email, current) {
+			existing = &users[i]
+			break
 		}
 	}
 
-	w.WriteHeader(status)
-	h.view.Users(w, usecase.UsersPage{
-		Users:  users,
-		Error:  message,
-		Notice: notice,
-		Form:   action,
-		Draft:  draft,
-	}, actor, langFrom(r))
+	if existing == nil {
+		return h.errorCode(c, http.StatusNotFound, "user_not_found")
+	}
+
+	account := usecase.Account{
+		FirstName: pick(req.FirstName, existing.FirstName),
+		LastName:  pick(req.LastName, existing.LastName),
+		Email:     pick(req.Email, existing.Email),
+		Password:  pick(req.Password, ""),
+		Admin:     existing.Admin,
+	}
+	if req.Admin != nil {
+		account.Admin = *req.Admin
+	}
+
+	blocked := existing.Blocked
+	if req.Blocked != nil {
+		blocked = *req.Blocked
+	}
+
+	if err := h.auth.UpdateUser(c.Ctx(), actor.ID, existing.Email, account, blocked); err != nil {
+		return h.failAs(c, err, "user_not_found")
+	}
+
+	return c.NoContent()
 }
 
-func (h *Handler) userFailure(r *http.Request, err error) (string, int) {
-	switch {
-	case errors.Is(err, domain.ErrInvalidName):
-		return h.t(r, "errors.invalid_name"), http.StatusBadRequest
-	case errors.Is(err, domain.ErrInvalidEmail):
-		return h.t(r, "errors.invalid_email"), http.StatusBadRequest
-	case errors.Is(err, domain.ErrWeakPassword):
-		return h.t(r, "errors.weak_password"), http.StatusBadRequest
-	case errors.Is(err, domain.ErrEmailTaken):
-		return h.t(r, "errors.email_taken"), http.StatusConflict
-	case errors.Is(err, domain.ErrNotFound):
-		return h.t(r, "errors.user_not_found"), http.StatusNotFound
-	case errors.Is(err, domain.ErrLastAdmin):
-		return h.t(r, "errors.last_admin"), http.StatusConflict
-	case errors.Is(err, domain.ErrSelfAction):
-		return h.t(r, "errors.self_action"), http.StatusConflict
-	default:
-		return "", http.StatusInternalServerError
+func pick(v *string, fallback string) string {
+	if v == nil {
+		return fallback
 	}
+
+	return *v
 }
 
-func (h *Handler) noticeText(r *http.Request, code string) string {
-	switch code {
-	case "created":
-		return h.t(r, "notice.user_created")
-	case "updated":
-		return h.t(r, "notice.user_updated")
-	case "deleted":
-		return h.t(r, "notice.user_deleted")
-	case "blocked":
-		return h.t(r, "notice.user_blocked")
-	case "unblocked":
-		return h.t(r, "notice.user_unblocked")
-	default:
-		return ""
+func (h *Handler) deleteUser(c *httpx.Context) error {
+	if err := h.auth.DeleteUser(c.Ctx(), actorFrom(c.R).ID, strings.TrimSpace(c.Param("email"))); err != nil {
+		return h.failAs(c, err, "user_not_found")
 	}
+
+	return c.NoContent()
 }

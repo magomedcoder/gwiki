@@ -47,3 +47,26 @@ func TestArgon2RoundTrip(t *testing.T) {
 		t.Fatalf("секрет не совпал, верно=%v ошибка=%v", ok, err)
 	}
 }
+
+func TestLegacyPepperedHashStillVerifies(t *testing.T) {
+	const legacy = "argon2id$v=19$m=65536,t=3,p=1$+gQTonGN1hjdZSw3MKa+Rw$JlfG9sz86FHuFCF/fsbv/Viw7Unatdjz+HK9R1/GR2c"
+
+	h, err := Recommended([]byte("legacy-pepper-0123456"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ok, err := h.Verify("S3cure-Wiki-Pass!", legacy)
+	if err != nil || !ok {
+		t.Fatalf("старый хеш не проходит, верно=%v ошибка=%v", ok, err)
+	}
+
+	plain, err := Recommended(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, _ := plain.Verify("S3cure-Wiki-Pass!", legacy); ok {
+		t.Fatal("хеш с pepper не должен проходить без pepper")
+	}
+}

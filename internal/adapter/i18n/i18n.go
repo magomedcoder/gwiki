@@ -36,7 +36,7 @@ func LoadWithDefault(fsys fs.FS, defaultLang string) (*Bundle, error) {
 		defaultLang = DefaultLang
 	}
 
-	entries, err := fs.ReadDir(fsys, "locales")
+	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
 		return nil, err
 	}
@@ -44,18 +44,18 @@ func LoadWithDefault(fsys fs.FS, defaultLang string) (*Bundle, error) {
 	messages := make(map[string]map[string]string)
 	var order []string
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+		if !entry.IsDir() {
 			continue
 		}
 
-		code := Normalize(strings.TrimSuffix(entry.Name(), ".json"))
-		if code == "" {
+		code := Normalize(entry.Name())
+		if code == "" || code != entry.Name() {
 			continue
 		}
 
-		raw, err := fs.ReadFile(fsys, path.Join("locales", entry.Name()))
+		raw, err := fs.ReadFile(fsys, path.Join(entry.Name(), "api.json"))
 		if err != nil {
-			return nil, err
+			continue
 		}
 
 		var catalog map[string]string
@@ -107,7 +107,10 @@ func (b *Bundle) Languages() []Language {
 
 	out := make([]Language, 0, len(b.order))
 	for _, code := range b.order {
-		label := strings.ToUpper(code)
+		label := b.lookup(code, "native_name")
+		if label == "" {
+			label = strings.ToUpper(code)
+		}
 		out = append(out, Language{
 			Code:  code,
 			Label: label,
@@ -117,9 +120,14 @@ func (b *Bundle) Languages() []Language {
 	return out
 }
 
+func (b *Bundle) Has(lang, key string) bool {
+	_, ok := b.messages[Normalize(lang)][key]
+	return ok
+}
+
 func (b *Bundle) Locale(lang string) string {
 	lang = b.resolve(lang)
-	if loc := b.lookup(lang, "meta.locale"); loc != "" {
+	if loc := b.lookup(lang, "locale"); loc != "" {
 		return loc
 	}
 
@@ -151,20 +159,6 @@ func (b *Bundle) T(lang, key string, args ...any) string {
 	}
 
 	return fmt.Sprintf(msg, args...)
-}
-
-func (b *Bundle) ClientMessages(lang string) map[string]string {
-	lang = b.resolve(lang)
-	out := map[string]string{}
-	for _, catalog := range []map[string]string{b.messages[b.Default()], b.messages[lang]} {
-		for key, value := range catalog {
-			if strings.HasPrefix(key, "js.") {
-				out[key] = value
-			}
-		}
-	}
-
-	return out
 }
 
 func (b *Bundle) Resolve(cookie, accept string) string {

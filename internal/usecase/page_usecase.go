@@ -127,6 +127,29 @@ func (p *PageUseCase) EnsureDefault(ctx context.Context) error {
 	return p.content.RelocateLoose(ctx, domain.DefaultBranch, names)
 }
 
+func (p *PageUseCase) EnsureHome(ctx context.Context, home, lang string) error {
+	slug, err := domain.HomeSlug(home)
+	if err != nil {
+		return err
+	}
+
+	exists, err := p.content.Exists(ctx, domain.DefaultBranch, domain.MarkdownPath(slug))
+	if err != nil || exists {
+		return err
+	}
+
+	_, err = p.SavePage(ctx, domain.DefaultBranch, slug, starterHomeMarkdown(lang), "")
+	return err
+}
+
+func starterHomeMarkdown(lang string) string {
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lang)), "en") {
+		return "# Welcome\n\nThis is the first page of the wiki. Edit it to get started.\n"
+	}
+
+	return "# Добро пожаловать\n\nЭто первая страница вики. Отредактируйте её, чтобы начать.\n"
+}
+
 func (p *PageUseCase) CreateBranch(ctx context.Context, raw string, public bool) (domain.Branch, error) {
 	name, err := domain.NormalizeBranch(raw)
 	if err != nil {

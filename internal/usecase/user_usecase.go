@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/magomedcoder/gwiki/internal/domain"
+	"github.com/magomedcoder/repo/pkg/token"
 )
 
 const (
@@ -802,13 +802,10 @@ func attemptKey(kind, value string) string {
 	return kind + ":" + hex.EncodeToString(sum[:])
 }
 
-func newToken() (string, error) {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
+var tokens = token.NewGenerator()
 
-	return base64.RawURLEncoding.EncodeToString(buf), nil
+func newToken() (string, error) {
+	return tokens.Generate()
 }
 
 func newID() (string, error) {

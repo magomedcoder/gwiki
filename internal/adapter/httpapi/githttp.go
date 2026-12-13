@@ -4,11 +4,10 @@ import (
 	"log"
 	"net/http"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/magomedcoder/gwiki/internal/domain"
 	"github.com/magomedcoder/gwiki/internal/usecase"
+	"github.com/magomedcoder/repo/pkg/httpware"
 )
 
 type GitBackend interface {
@@ -17,61 +16,20 @@ type GitBackend interface {
 	CloneURL(r *http.Request, secure bool) string
 }
 
-type gitLimiter struct {
-	mu     sync.Mutex
-	hits   map[string][]time.Time
-	limit  int
-	window time.Duration
-}
-
-func newGitLimiter() *gitLimiter {
-	return &gitLimiter{
-		hits:   map[string][]time.Time{},
-		limit:  60,
-		window: time.Minute,
-	}
-}
-
-func (l *gitLimiter) allow(key string) bool {
-	now := time.Now()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	cut := now.Add(-l.window)
-	list := l.hits[key]
-	n := 0
-
-	for _, t := range list {
-		if t.After(cut) {
-			list[n] = t
-			n++
-		}
-	}
-
-	list = list[:n]
-	if len(list) >= l.limit {
-		l.hits[key] = list
-		return false
-	}
-
-	l.hits[key] = append(list, now)
-	return true
-}
-
 func (h *Handler) gitHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.git == nil {
 		http.Error(w, "git unavailable", http.StatusServiceUnavailable)
 		return
 	}
 
-	ip := clientIP(r)
-	if !h.gitLimit.allow(ip) {
-		http.Error(w, h.t(r, "errors.rate_limited"), http.StatusTooManyRequests)
+	ip := httpware.ClientIPKey(r)
+	if !h.gitLimit.Allow(ip) {
+		http.Error(w, h.t(r, "rate_limited"), http.StatusTooManyRequests)
 		return
 	}
 
 	service := r.URL.Query().Get("service")
 	isReceive := strings.Contains(r.URL.Path, "git-receive-pack") || service == "git-receive-pack"
-	isUpload := strings.Contains(r.URL.Path, "git-upload-pack") || service == "git-upload-pack"
 
 	actor, err := h.gitActor(r)
 	if err != nil {
@@ -88,8 +46,6 @@ func (h *Handler) gitHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if isReceive {
 		r.Header.Set("X-Remote-User", actor.Email)
-	} else if !isUpload && !strings.HasSuffix(r.URL.Path, "/info/refs") && r.URL.Path != "/git" && r.URL.Path != "/git/" {
-
 	}
 
 	h.git.ServeHTTP(w, r)

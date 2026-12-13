@@ -159,6 +159,29 @@ func TestEditForm(t *testing.T) {
 	}
 }
 
+func TestEnsureHomeCreatesOnce(t *testing.T) {
+	ctx := context.Background()
+	svc, _, _, _ := newWiki(t)
+
+	if err := svc.EnsureHome(ctx, "README.md", "ru"); err != nil {
+		t.Fatalf("создание: %v", err)
+	}
+
+	view, err := svc.ViewPage(ctx, domain.DefaultBranch, domain.DefaultHome)
+	if err != nil || view.Missing || !strings.Contains(view.Markdown, "Добро пожаловать") {
+		t.Fatalf("вид = %+v, ошибка = %v", view, err)
+	}
+
+	if err := svc.EnsureHome(ctx, domain.DefaultHome, "en"); err != nil {
+		t.Fatalf("повтор: %v", err)
+	}
+
+	view, err = svc.ViewPage(ctx, domain.DefaultBranch, domain.DefaultHome)
+	if err != nil || strings.Contains(view.Markdown, "Welcome") {
+		t.Fatalf("не должна перезаписывать: %+v, ошибка = %v", view, err)
+	}
+}
+
 func TestSaveRejectsEmptySlug(t *testing.T) {
 	svc, _, _, _ := newWiki(t)
 	_, err := svc.SavePage(context.Background(), domain.DefaultBranch, "///", "x", "")

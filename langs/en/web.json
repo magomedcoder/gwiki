@@ -1,0 +1,338 @@
+{
+  "meta": {
+    "locale": "en_US",
+    "native_name": "English"
+  },
+  "nav": {
+    "menu": "Menu",
+    "pages": "Pages",
+    "files": "Files",
+    "new_page": "New page",
+    "branches": "Branches",
+    "users": "Users",
+    "language": "Language",
+    "toc": "Contents",
+    "page_actions": "Page actions",
+    "branch_nav": "Branch sections",
+    "skip": "Skip to content"
+  },
+  "footer": {
+    "powered_by": "Powered by",
+    "copyright": "© {year}"
+  },
+  "files": {
+    "title": "Files",
+    "branch": "Branch",
+    "breadcrumbs": "Path",
+    "upload": "Upload",
+    "create_file": "Create file",
+    "create_dir": "Create folder",
+    "move": "Move",
+    "delete": "Delete",
+    "confirm_delete": "Delete this path?",
+    "choose_file": "Choose a file",
+    "overwrite": "Overwrite if it exists",
+    "name": "Name",
+    "content": "Content",
+    "from": "From",
+    "to": "To",
+    "empty": "This folder is empty.",
+    "col_name": "Name",
+    "col_size": "Size",
+    "col_actions": "Actions",
+    "open_page": "page",
+    "download": "Download / raw",
+    "binary": "Binary file. Open it with “Download / raw”.",
+    "git_title": "Git: clone and push",
+    "clone": "Clone",
+    "push": "Push changes",
+    "git_auth": "Force-push is disabled. After a push, the page index is refreshed automatically."
+  },
+  "js": {
+    "files": {
+      "delete_confirm": "Delete {name}? This cannot be undone."
+    },
+    "password_failed": "Failed to change password",
+    "users": {
+      "delete_confirm": "Delete {name}?",
+      "delete_fallback": "user"
+    },
+    "media": {
+      "no_file": "No file selected",
+      "root": "Root",
+      "new_folder": "New folder...",
+      "insert": "Insert",
+      "delete": "Delete",
+      "staged": " (draft)",
+      "alt_prompt": "Caption (alt)",
+      "delete_confirm": "Delete {name}?",
+      "delete_failed": "Failed to delete file",
+      "folders_failed": "Failed to load folder list",
+      "list_failed": "Failed to load list",
+      "choose_file": "Choose a file",
+      "too_large": "File larger than 2 MB",
+      "name_required": "Enter a file name",
+      "exists_overwrite": "File already exists. Overwrite?",
+      "exists": "File already exists",
+      "upload_failed": "Failed to upload file"
+    }
+  },
+  "auth": {
+    "login": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "sign_in": "Sign in",
+    "sign_out": "Sign out",
+    "change_password": "Change password",
+    "change_password_hint": "You will need to sign in again after changing the password.",
+    "current_password": "Current password",
+    "new_password": "New password",
+    "confirm_password": "Confirm password",
+    "close": "Close",
+    "save": "Save",
+    "password_changed": "Password changed. Sign in again."
+  },
+  "common": {
+    "cancel": "Cancel",
+    "create": "Create",
+    "delete": "Delete",
+    "edit": "Edit",
+    "save": "Save",
+    "close": "Close",
+    "name": "Name",
+    "actions": "Actions",
+    "home": "Home",
+    "preview_empty": "Preview",
+    "loading": "Loading...",
+    "ok": "OK",
+    "retry": "Retry"
+  },
+  "page": {
+    "read": "Read",
+    "edit": "Edit",
+    "create": "Create",
+    "history": "History",
+    "history_title": "History: {name}",
+    "edit_title": "Editing: {name}",
+    "new_title": "New page",
+    "missing_start": "Page",
+    "missing_end": " does not exist yet.",
+    "not_found": "Page not found",
+    "not_found_body": "There is no content on this page at the moment.",
+    "no_revisions": "No revisions yet.",
+    "public_catalog": "Public pages",
+    "public_catalog_desc": "Public wiki pages",
+    "address_required": "Enter a page address.",
+    "new_slug": "Page address"
+  },
+  "help": {
+    "title": "How to write Markdown",
+    "intro": "Markdown is a simple way to format text with a few characters. Below is everything GWiki understands. On the left is what you type, on the right is how it looks on the page.",
+    "write": "You write",
+    "see": "You see",
+    "limits": "GWiki does not process nested lists, raw HTML, or line breaks made with two spaces. You can combine marks on one line. Branch files, upload, and git clone/push are in the Files section.",
+    "headings": {
+      "title": "Headings",
+      "lead": "More hash marks make a smaller heading. Use one to six. Put them at the start of the line, then a space.",
+      "h1": "Large heading",
+      "h2": "Medium heading",
+      "h3": "Third-level heading",
+      "h4": "Fourth level",
+      "h5": "Fifth level",
+      "h6": "Sixth level"
+    },
+    "paragraphs": {
+      "title": "Paragraphs",
+      "lead": "Plain text becomes a paragraph. A blank line starts a new one.",
+      "a": "First paragraph.",
+      "b": "Second paragraph - after a blank line."
+    },
+    "emphasis": {
+      "title": "Bold and italic",
+      "lead": "Two asterisks or two underscores make text bold; one asterisk or one underscore makes it italic.",
+      "sample": "This is **important**, this is __also bold__, this is *emphasis* and this is _also italic_."
+    },
+    "strike": {
+      "title": "Strikethrough",
+      "lead": "Two tildes on each side strike the text out.",
+      "sample": "This is ~~outdated~~, this is not."
+    },
+    "inline_code": {
+      "title": "Inline code",
+      "lead": "Backticks mark a short file name, command, or snippet.",
+      "sample": "The file is called `README.md`."
+    },
+    "code_block": {
+      "title": "Code block",
+      "lead": "Three backticks on their own line open and close a block. Text inside is not formatted."
+    },
+    "lists": {
+      "title": "Bullet list",
+      "lead": "A line that starts with a dash or asterisk and a space becomes a list item.",
+      "a": "first item",
+      "b": "second item",
+      "c": "also an item"
+    },
+    "ordered": {
+      "title": "Numbered list",
+      "lead": "A number, a period, and a space at the start of the line. The page shows items in order.",
+      "a": "do this first",
+      "b": "then this",
+      "c": "and this"
+    },
+    "quote": {
+      "title": "Quote",
+      "lead": "A greater-than sign at the start of the line. Consecutive quote lines become one block.",
+      "a": "A short remark.",
+      "b": "And another quoted line."
+    },
+    "rule": {
+      "title": "Horizontal rule",
+      "lead": "Three or more hyphens, asterisks, or underscores on their own line draw a line. The same: `***` or `___`.",
+      "before": "Text above the line.",
+      "after": "Text below the line."
+    },
+    "links": {
+      "title": "Link",
+      "lead": "Label in square brackets, address in parentheses. The address can be a wiki page or a website.",
+      "label": "Markdown help",
+      "sample": "[Home](/)"
+    },
+    "images": {
+      "title": "Image",
+      "lead": "Like a link, but with an exclamation mark at the start. Upload the file first with “Upload media”.",
+      "note": "After you save, the page shows the image. Size is optional: width and height in pixels after an equals sign. You can set only width (`=400x`) or only height (`=x240`)."
+    },
+    "video": {
+      "title": "Video",
+      "lead": "Same syntax as an image. Use `.mp4` or `.webm` files.",
+      "note": "The page shows a player. Size works the same way: `=640x360`."
+    },
+    "table": {
+      "title": "Table",
+      "lead": "Cells separated by a pipe. The second line is hyphens. Outer `|` marks are optional.",
+      "col_a": "Column A",
+      "col_b": "Column B",
+      "cell_a": "apple",
+      "cell_b": "**bold** in a cell"
+    },
+    "combine": {
+      "title": "On one line",
+      "lead": "Bold, italic, code, links, and strikethrough can be mixed.",
+      "sample": "See the **[home page](/)** and the `README.md` file; this is ~~not a secret~~."
+    }
+  },
+  "edit": {
+    "address": "Address",
+    "branch": "Branch",
+    "branch_private": " (private)",
+    "text": "Text",
+    "bold": "Bold",
+    "italic": "Italic",
+    "heading": "Heading",
+    "list": "List",
+    "code": "Code",
+    "link": "Link",
+    "upload_media": "Upload media",
+    "from_uploaded": "From uploads",
+    "mode_edit": "Edit",
+    "mode_preview": "Preview",
+    "ph_text": "text",
+    "ph_heading": "Heading",
+    "ph_item": "item",
+    "ph_code": "code",
+    "ph_link": "link",
+    "link_after": "](url)",
+    "address_hint": "e.g. guides/setup",
+    "address_required": "Enter a page address.",
+    "leave_confirm": "You have unsaved changes. Leave this page?"
+  },
+  "media": {
+    "upload_title": "Upload media",
+    "upload_hint": "Up to 2 MB. The file is committed to Git when you save the page.",
+    "choose_file": "Choose file",
+    "no_file": "No file selected",
+    "drop_hint": "Click to choose, or drop a file here",
+    "folder": "Folder",
+    "root": "Root",
+    "new_folder_option": "New folder...",
+    "new_folder": "New folder",
+    "file_name": "File name",
+    "alt": "Caption (alt)",
+    "width": "Width",
+    "height": "Height",
+    "upload_insert": "Upload and insert",
+    "pick_title": "From uploads",
+    "empty": "No files yet.",
+    "prev": "Back",
+    "next": "Next",
+    "insert": "Insert",
+    "delete": "Delete",
+    "staged": " (draft)",
+    "delete_confirm": "Delete {name}?",
+    "delete_failed": "Failed to delete file",
+    "list_failed": "Failed to load list",
+    "exists_overwrite": "File already exists. Overwrite?",
+    "too_large": "File is too large",
+    "upload_failed": "Failed to upload file"
+  },
+  "users": {
+    "title": "Users",
+    "new": "New user",
+    "first_name": "First name",
+    "last_name": "Last name",
+    "email": "Email",
+    "password": "Password",
+    "status": "Status",
+    "admin": "Administrator",
+    "administrator": "administrator",
+    "blocked": "blocked",
+    "blocked_label": "Blocked",
+    "self": "this is you",
+    "edit_title": "Edit",
+    "delete_title": "Delete",
+    "delete_confirm": "Delete {name}?",
+    "delete_fallback": "user",
+    "new_password": "New password",
+    "password_placeholder": "leave blank to keep unchanged",
+    "block": "Block",
+    "unblock": "Unblock"
+  },
+  "branches": {
+    "title": "Branches",
+    "intro": "A public branch is open without sign-in and appears in the sitemap. A private branch is visible only after sign-in.",
+    "new": "New branch",
+    "access": "Access",
+    "public": "public",
+    "private": "private",
+    "public_label": "Public",
+    "make_private": "Make private",
+    "make_public": "Make public",
+    "name_placeholder": "e.g. docs",
+    "delete_confirm": "Delete branch {name}? Its pages are removed."
+  },
+  "notice": {
+    "user_created": "User created.",
+    "user_updated": "User saved.",
+    "user_deleted": "User deleted.",
+    "user_blocked": "User blocked.",
+    "user_unblocked": "Block removed.",
+    "branch_created": "Branch created.",
+    "branch_public": "Branch is open to everyone and search engines.",
+    "branch_private": "Branch is visible only after sign-in again.",
+    "branch_deleted": "Branch deleted."
+  },
+  "brand": {
+    "title": "GWiki",
+    "name": "GWiki"
+  },
+  "seo": {
+    "defaultDescription": "{site} - a small wiki backed by Git",
+    "notFoundTitle": "Page not found"
+  },
+  "errors": {
+    "load_failed": "Failed to load data.",
+    "save_failed": "Failed to save.",
+    "login_failed": "Sign-in failed."
+  }
+}

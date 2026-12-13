@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-git/go-git/v6"
+	gogitcfg "github.com/go-git/go-git/v6/config"
 	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/magomedcoder/gwiki/internal/domain"
@@ -41,14 +42,15 @@ func NewLocal(path string) (*Store, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := ensureInitialCommit(repo, abs); err != nil {
-			return nil, err
-		}
 	} else if err != nil {
 		return nil, err
 	}
 
 	if err := configureReceive(repo); err != nil {
+		return nil, err
+	}
+
+	if err := ensureInitialCommit(repo, abs); err != nil {
 		return nil, err
 	}
 
@@ -74,6 +76,16 @@ func configureReceive(repo *git.Repository) error {
 
 	if cfg.Raw.Section("receive").Option("denyNonFastForwards") != "true" {
 		cfg.Raw.Section("receive").SetOption("denyNonFastForwards", "true")
+		changed = true
+	}
+
+	if cfg.Commit.GpgSign != gogitcfg.OptBoolFalse {
+		cfg.Commit.GpgSign = gogitcfg.OptBoolFalse
+		changed = true
+	}
+
+	if cfg.Tag.GpgSign != gogitcfg.OptBoolFalse {
+		cfg.Tag.GpgSign = gogitcfg.OptBoolFalse
 		changed = true
 	}
 
@@ -121,9 +133,10 @@ func ensureInitialCommit(repo *git.Repository, root string) error {
 		if err := os.WriteFile(keep, []byte{}, 0o644); err != nil {
 			return err
 		}
-		if _, err := wt.Add(".gitkeep"); err != nil {
-			return err
-		}
+	}
+
+	if _, err := wt.Add(".gitkeep"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 
 	_, err = wt.Commit("начальный коммит", &git.CommitOptions{
@@ -132,6 +145,7 @@ func ensureInitialCommit(repo *git.Repository, root string) error {
 			Email: "gwiki@localhost",
 			When:  time.Now(),
 		},
+		AllowEmptyCommits: true,
 	})
 	return err
 }
@@ -577,6 +591,9 @@ func (s *Store) RelocateLoose(ctx context.Context, dest string, branches []strin
 	}
 
 	tree, err := s.headTree()
+	if errors.Is(err, plumbing.ErrReferenceNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

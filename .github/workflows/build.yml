@@ -13,6 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: GWiki
+
+      # go.mod использует replace github.com/magomedcoder/repo => ../Repo
+      - uses: actions/checkout@v4
+        with:
+          repository: magomedcoder/repo
+          path: Repo
 
       - uses: actions/setup-node@v4
         with:
@@ -22,15 +30,19 @@ jobs:
         with:
           go-version: 1.27.1
           cache: true
+          cache-dependency-path: GWiki/go.sum
 
       - name: Build
+        working-directory: GWiki
         run: |
           npm install -g yarn@1.22.22
-          yarn install --frozen-lockfile
-          yarn build:css
+          yarn --cwd web install --frozen-lockfile
+          yarn --cwd web build
           CGO_ENABLED=1 go build -o gwiki ./cmd/gwiki
+          go test ./...
 
       - name: Upload Release to GitHub
+        working-directory: GWiki
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

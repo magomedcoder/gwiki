@@ -3,4 +3,5 @@
 build
 data
 node_modules
-resources/css/tailwindcss.css
+web/node_modules
+web/dist
